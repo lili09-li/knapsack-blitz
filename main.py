@@ -14,9 +14,9 @@ V = usable items' total value):
                                 per item, the fastest pure-Python inner loop
                                 we measured;
   * value DP                 -> O(n * V) cells, min-weight for each value;
-  * meet in the middle       -> O(2**(n/2)) subsets for n <= 34, with the
-                                right half Pareto-filtered and searched with
-                                bisect.
+  * meet in the middle       -> O(2**(n/2)) subsets for n <= 34, with both
+                                halves Pareto-filtered and the right half
+                                searched with bisect.
 
 The choice uses measured per-cell costs (weight-DP cell ~55 ns, value-DP
 cell ~100 ns, MITM subset ~760 ns on this machine), so the method picked
@@ -92,8 +92,20 @@ def _meet_in_middle(items, W):
             best = v
             rw.append(w)
             rv.append(v)
-    ans = 0
+    # Same filter on the left half: a left subset that is heavier than
+    # another left subset with at least as much value can never improve
+    # the answer for any right subset, so it skips the bisect entirely.
+    left.sort()
+    lw = []
+    lv = []
+    best = -1
     for w, v in left:
+        if v > best:
+            best = v
+            lw.append(w)
+            lv.append(v)
+    ans = 0
+    for w, v in zip(lw, lv):
         i = bisect_right(rw, W - w) - 1
         if i >= 0:
             tot = v + rv[i]
